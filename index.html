@@ -81,7 +81,7 @@ summary{cursor:pointer;color:var(--mute);min-height:32px}
 .sum strong{display:block;font-family:"Space Grotesk",sans-serif;font-size:22px;color:var(--ink)}
 .sum .big strong{font-size:40px;color:var(--hot)}
 .go{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
-.go button.main{background:var(--hot);border-color:var(--hot);color:#fff;font-size:18px;padding:10px 22px}
+.go button[hidden]{display:none}.go button.main{background:var(--hot);border-color:var(--hot);color:#fff;font-size:18px;padding:10px 22px}
 .note{font-size:14px;color:var(--mute);margin:0 0 12px}
 .paper{background:#fff;color:#000;border-radius:6px;padding:14px;overflow-x:auto}
 .sheet{min-width:560px;font:10px/1.3 Calibri,Carlito,Arial,sans-serif}
@@ -104,7 +104,7 @@ summary{cursor:pointer;color:var(--mute);min-height:32px}
 <div id="sExWrap">Extra jobs<strong id="sEx">£0</strong></div>
 <div class="big">Total claimed<strong id="sTot">£0</strong></div>
 </div>
-<div class="go"><button type="button" class="main" id="pdf">Download PDF</button><button type="button" id="print">Print</button></div>
+<div class="go"><button type="button" class="main" id="share" hidden>Send on WhatsApp</button><button type="button" class="main" id="pdf">Download PDF</button><button type="button" id="print">Print</button></div>
 <p class="note" id="msg">The PDF saves to your Downloads folder, named like your old ones.</p>
 <div class="paper"><div class="sheet" id="sheet"></div></div>
 </section>
@@ -203,9 +203,9 @@ function setAll(fn){
  save(dkey(),days);drawDays();
 }
 
-function makePdf(){
+function buildPdf(){
  const p=prof[who],st=update();
- if(!window.jspdf){$('msg').textContent='The PDF part needs the internet to load. Connect and reload the page, or use Print and choose "Save as PDF".';return}
+ if(!window.jspdf){$('msg').textContent='The PDF part needs the internet to load. Connect and reload the page, or use Print and choose "Save as PDF".';return null}
  const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
  doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(0);
  doc.text('NAME: '+p.name,22,14);doc.text('CREW MEMBER NUMBER: '+p.crew,22,19);doc.text('MONTH: '+MON[st.mi]+' '+st.y,22,24);
@@ -240,10 +240,20 @@ function makePdf(){
  doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text('I confirm that I will be paying my own National Insurance and Tax.',12,fy+8);
  doc.setFont('helvetica','normal');doc.text('TOTAL CLAIMED: '+money(st.tot),12,fy+16);
  doc.text('SIGNATURE: '+p.sig,12,fy+24);doc.text('DATE: '+st.sigd,110,fy+24);
- const fname=p.file+MON[st.mi]+' Timesheet.pdf';
- doc.save(fname);
- $('msg').textContent='Saved "'+fname+'". Check your Downloads folder.';
+ return {doc,fname:p.file+MON[st.mi]+' Timesheet.pdf'};
 }
+function makePdf(){
+ const r=buildPdf();if(!r)return;
+ r.doc.save(r.fname);
+ $('msg').textContent='Saved "'+r.fname+'". Check your Downloads folder.';
+}
+async function sharePdf(){
+ const r=buildPdf();if(!r)return;
+ const file=new File([r.doc.output('blob')],r.fname,{type:'application/pdf'});
+ try{await navigator.share({files:[file],title:r.fname});$('msg').textContent='Sent "'+r.fname+'".'}
+ catch(e){if(e.name!=='AbortError'){$('msg').textContent='Sharing did not work on this device. Use Download PDF instead.'}}
+}
+try{if(navigator.canShare&&navigator.canShare({files:[new File(['x'],'t.pdf',{type:'application/pdf'})]}))$('share').hidden=false}catch(e){}
 
 $('who').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;who=b.dataset.p;save('ts-who',who);fillProfile();drawDays()});
 $('month').addEventListener('change',drawDays);
@@ -254,6 +264,7 @@ $('all').addEventListener('click',()=>setAll(v=>({...v,am:true,pm:true})));
 $('mt').addEventListener('click',()=>setAll((v,x)=>({...v,ex:x.getDay()===1||x.getDay()===4})));
 $('none').addEventListener('click',()=>setAll(()=>({})));
 $('pdf').addEventListener('click',makePdf);
+$('share').addEventListener('click',sharePdf);
 $('print').addEventListener('click',()=>{try{window.print()}catch(e){}});
 fillProfile();drawDays();
 }
