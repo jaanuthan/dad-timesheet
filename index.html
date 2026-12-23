@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timesheet maker</title>
+<meta name="claude:search" content="A monthly school-run timesheet maker. Pick the person and month, tick the days worked and any extra jobs, and the total is worked out. It then downloads a landscape A4 PDF invoice in the usual timesheet layout. Similar to a timesheet or invoice generator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--card:light-dark(#fff,#0d3242);--ink:light-dark(#06222e,#e6f4f8);--mute:light-dark(#4b6470,#9fbac4);--line:light-dark(#b9d6e0,#1f4a5c);--hot:#ff2e7e;--ok:#0f9d58}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.05;margin:0}
+button,input,select{font:inherit;font-size:16px}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{max-width:1240px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between;margin-bottom:18px}
+h1{font-size:clamp(32px,6vw,48px)}
+.sub{color:var(--mute);margin:6px 0 0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border-radius:14px;padding:18px}
+h2{font-size:22px;margin-bottom:12px}
+.step{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--card);font-size:15px;margin-right:8px;vertical-align:2px}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.who button{min-height:56px;border-radius:10px;border:2px solid var(--line);background:transparent;color:var(--ink);font-weight:600;cursor:pointer;padding:8px}
+.who button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--card)}
+label.f{display:block;font-size:14px;color:var(--mute);margin-bottom:10px}
+label.f input,label.f select{display:block;width:100%;margin-top:4px;min-height:46px;padding:8px 10px;border-radius:8px;border:1.5px solid var(--line);background:transparent;color:var(--ink)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+details{margin:6px 0 14px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;color:var(--mute);min-height:32px}
+.quick{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+.quick button,.go button{min-height:46px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;font-weight:600}
+.days{display:grid;gap:6px}
+.day{display:grid;grid-template-columns:7.5em repeat(3,minmax(0,1fr));gap:6px;align-items:center}
+.day b{font-weight:600}
+.day.wk{border-top:1px dashed var(--line);padding-top:8px;margin-top:4px}
+.chip{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border-radius:8px;border:1.5px solid var(--line);cursor:pointer;font-size:15px;user-select:none}
+.chip input{width:20px;height:20px;accent-color:var(--hot)}
+.chip:has(input:checked){border-color:var(--hot);background:color-mix(in srgb,var(--hot) 12%,transparent)}
+.head{font-size:13px;color:var(--mute)}
+</style>
+<main>
+<header>
+<div><h1>Timesheet maker</h1><p class="sub">Tick the days, check the total, download the PDF.</p></div>
+</header>
+<div class="grid">
+<section class="card">
+<h2><span class="step">1</span>Who and when</h2>
+<div class="who" id="who"><button type="button" data-p="siva" aria-pressed="true">Sivapatham<br><small>CT30</small></button><button type="button" data-p="ani" aria-pressed="false">Aniththa<br><small>PA392</small></button></div>
+<div class="row2">
+<label class="f">Month<input type="month" id="month"></label>
+<label class="f">Date signed<input type="date" id="sigdate"></label>
+</div>
+<details><summary>Change name, rate or route</summary>
+<div class="row2">
+<label class="f">Name<input id="name"></label>
+<label class="f">Crew member number<input id="crew"></label>
+<label class="f">Route<input id="route"></label>
+<label class="f">Rate per run (£)<input id="rate" type="number" min="0" step="0.5" inputmode="decimal"></label>
+<label class="f">Signature<input id="sig"></label>
+<label class="f">Extra job name<input id="exname"></label>
+<label class="f">Extra job pay (£)<input id="examt" type="number" min="0" step="0.5" inputmode="decimal"></label>
+<label class="f">Extra job column<select id="exon"><option value="1">Show</option><option value="0">Hide</option></select></label>
+</div>
+</details>
+<h2><span class="step">2</span>Tick the days worked</h2>
+<div class="quick"><button type="button" id="all">Tick every weekday</button><button type="button" id="mt">Extra job Mon &amp; Thu</button><button type="button" id="none">Clear all</button></div>
+<div class="days" id="days"></div>
+</section>
+<style>
+.sum{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:end;margin-bottom:14px}
+.sum div{font-size:14px;color:var(--mute)}
+.sum strong{display:block;font-family:"Space Grotesk",sans-serif;font-size:22px;color:var(--ink)}
+.sum .big strong{font-size:40px;color:var(--hot)}
+.go{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.go button.main{background:var(--hot);border-color:var(--hot);color:#fff;font-size:18px;padding:10px 22px}
+.note{font-size:14px;color:var(--mute);margin:0 0 12px}
+.paper{background:#fff;color:#000;border-radius:6px;padding:14px;overflow-x:auto}
+.sheet{min-width:560px;font:10px/1.3 Calibri,Carlito,Arial,sans-serif}
+.sheet .top{margin:0 0 10px 30px}
+.sheet .bar{background:#00b050;color:#fff;text-align:center;font-weight:700;font-size:13px;padding:2px}
+.sheet table{border-collapse:collapse;width:100%;table-layout:fixed}
+.sheet th,.sheet td{border:1px solid #000;padding:1px 3px;height:16px;overflow:hidden;white-space:nowrap}.sheet th{white-space:normal}
+.sheet th{font-weight:700;vertical-align:top}
+.sheet td.w{font-size:18px;font-weight:700;vertical-align:top;width:7%}
+.sheet td.c{text-align:center}
+.sheet td.cm{font-weight:700;font-size:10px}
+.sheet .foot p{margin:10px 0 0 6px}
+@media print{@page{size:A4 landscape;margin:10mm}body{background:#fff}main>header,.grid>section:first-child,.sum,.go,.note,h2{display:none!important}.grid{display:block}.card,.paper{padding:0;background:#fff}.sheet{min-width:0}}
+</style>
+<section class="card">
+<h2><span class="step">3</span>Check and download</h2>
+<div class="sum">
+<div>Days<strong id="sDays">0</strong></div>
+<div>School runs<strong id="sRuns">£0</strong></div>
+<div id="sExWrap">Extra jobs<strong id="sEx">£0</strong></div>
+<div class="big">Total claimed<strong id="sTot">£0</strong></div>
+</div>
+<div class="go"><button type="button" class="main" id="pdf">Download PDF</button><button type="button" id="print">Print</button></div>
+<p class="note" id="msg">The PDF saves to your Downloads folder, named like your old ones.</p>
+<div class="paper"><div class="sheet" id="sheet"></div></div>
+</section>
+</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const DEF={
+ siva:{name:'Sivapatham Sivanesan',crew:'CT30',route:'OBWRITE 05',rate:60,sig:'Sivapatham Sivanesan',exname:'Leemore Centre',examt:40,exon:'1',file:''},
+ ani:{name:'Aniththa Suthakaran',crew:'PA392',route:'OBWRITE 05',rate:16,sig:'Aniththa',exname:'Leemore Centre',examt:40,exon:'0',file:'PA_'}
+};
+const FIELDS=['name','crew','route','rate','sig','exname','examt','exon'];
+const DAYN=['Monday','Tuesday','Wednesday','Thursday','Friday'];
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const pad=n=>String(n).padStart(2,'0');
+const money=n=>'£'+(Math.round(n*100)%100?n.toFixed(2):String(Math.round(n)));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const now=new Date();
+let who=load('ts-who')||'siva';
+let prof={siva:{...DEF.siva,...(load('ts-prof-siva')||{})},ani:{...DEF.ani,...(load('ts-prof-ani')||{})}};
+let days={};
+$('month').value=now.getFullYear()+'-'+pad(now.getMonth()+1);
+$('sigdate').value=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
+
+function weeks(){
+ const [y,m]=$('month').value.split('-').map(Number),mi=m-1;
+ const d=new Date(y,mi,1);
+ while(d.getDay()===0||d.getDay()===6)d.setDate(d.getDate()+1);
+ const mon=new Date(y,mi,d.getDate()-(d.getDay()-1));
+ const out=[];
+ for(let w=0;w<6;w++){
+  const wk=[];
+  for(let i=0;i<5;i++){const x=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+w*7+i);wk.push(x.getMonth()===mi?x:null)}
+  if(wk.every(v=>!v))break;
+  out.push(wk);
+ }
+ while(out.length<5)out.push([null,null,null,null,null]);
+ return {y,mi,out};
+}
+const dkey=()=>'ts-days-'+who+'-'+$('month').value;
+function fillProfile(){
+ const p=prof[who];
+ FIELDS.forEach(f=>$(f).value=p[f]);
+ document.querySelectorAll('#who button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===who));
+}
+function readProfile(){
+ const p=prof[who];
+ FIELDS.forEach(f=>p[f]=$(f).value);
+ save('ts-prof-'+who,p);
+}
+function drawDays(){
+ days=load(dkey())||{};
+ const {out}=weeks(),ex=prof[who].exon==='1';
+ let h='<div class="day head"><span></span><span>AM run</span><span>PM run</span><span>'+(ex?esc(prof[who].exname):'')+'</span></div>';
+ out.forEach((wk,w)=>wk.forEach((x,i)=>{
+  if(!x)return;
+  const k=x.getDate(),v=days[k]||{};
+  h+='<div class="day'+(i===0&&w>0?' wk':'')+'"><b>'+DAYN[i].slice(0,3)+' '+k+'</b>'
+   +['am','pm','ex'].map(t=>t==='ex'&&!ex?'<span></span>':'<label class="chip"><input type="checkbox" data-k="'+k+'" data-t="'+t+'"'+(v[t]?' checked':'')+'>'+(t==='ex'?'£'+esc(prof[who].examt):t.toUpperCase())+'</label>').join('')
+   +'</div>';
+ }));
+ $('days').innerHTML=h;
+ $('mt').textContent=(prof[who].exname||'Extra job')+' Mon & Thu';$('mt').hidden=!ex;
+ update();
+}
+function update(){
+ const p=prof[who],rate=+p.rate||0,amt=+p.examt||0,ex=p.exon==='1';
+ const {y,mi,out}=weeks();
+ let runs=0,exN=0,dayN=0,rows='';
+ out.forEach((wk,w)=>wk.forEach((x,i)=>{
+  const v=x?(days[x.getDate()]||{}):{};
+  const n=(v.am?1:0)+(v.pm?1:0),e=ex&&v.ex;
+  runs+=n;if(e)exN++;if(n)dayN++;
+  rows+='<tr>'+(i===0?'<td class="w" rowspan="5">'+(w+1)+'</td>':'')+'<td>'+DAYN[i]+'</td>'
+   +'<td>'+(x?pad(x.getDate())+'/'+pad(mi+1)+'/'+String(y).slice(2):'')+'</td>'
+   +'<td>'+(n?esc(p.route):'')+'</td><td class="c">'+(v.am&&n?'√':'')+'</td><td class="c">'+(v.pm&&n?'√':'')+'</td>'
+   +'<td>'+(n?money(rate):'')+'</td><td>'+(n||'')+'</td><td>'+(n?money(n*rate):'')+'</td>'
+   +'<td class="cm">'+(e?esc(p.exname)+' - '+money(amt):'')+'</td></tr>';
+ }));
+ const tot=runs*rate+exN*amt;
+ const sd=$('sigdate').value.split('-');
+ const st={tot,runs,exN,dayN,rate,amt,out,y,mi,sigd:sd.length===3?sd[2]+'/'+sd[1]+'/'+sd[0]:''};
+ $('sDays').textContent=dayN;$('sRuns').textContent=money(runs*rate);$('sEx').textContent=money(exN*amt);$('sTot').textContent=money(tot);
+ $('sExWrap').hidden=!ex;
+ $('sheet').innerHTML='<div class="top">NAME: '+esc(p.name)+'<br>CREW MEMBER NUMBER: '+esc(p.crew)+'<br>MONTH: '+MON[mi]+' '+y+'</div><div class="bar">INVOICE</div>'
+  +'<table><colgroup>'+[62,70,74,117,26,26,72,38,92,214].map(w=>'<col style="width:'+(w/7.91).toFixed(2)+'%">').join('')+'</colgroup><thead><tr><th>Week</th><th>Day of Week</th><th>Date</th><th>Route No.<br>School Name</th><th>AM</th><th>PM</th><th>Rate per Run<br>(£)</th><th>No. Of Runs</th><th>Total Claimed<br>(£)</th><th>Additional Comments</th></tr></thead><tbody>'+rows+'</tbody></table>'
+  +'<div class="foot"><p><b>I confirm that I will be paying my own National Insurance and Tax.</b></p><p>TOTAL CLAIMED: '+money(tot)+'</p><p>SIGNATURE: '+esc(p.sig)+'<span style="display:inline-block;width:160px"></span>DATE: '+st.sigd+'</p></div>';
+ return st;
+}
+function setAll(fn){
+ weeks().out.flat().forEach(x=>{if(x){const k=x.getDate();days[k]=fn(days[k]||{},x)}});
+ save(dkey(),days);drawDays();
+}
+
+function makePdf(){
+ const p=prof[who],st=update();
+ if(!window.jspdf){$('msg').textContent='The PDF part needs the internet to load. Connect and reload the page, or use Print and choose "Save as PDF".';return}
+ const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+ doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(0);
+ doc.text('NAME: '+p.name,22,14);doc.text('CREW MEMBER NUMBER: '+p.crew,22,19);doc.text('MONTH: '+MON[st.mi]+' '+st.y,22,24);
+ doc.setFillColor(0,176,80);doc.rect(10,31,277,7,'F');
+ doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('INVOICE',148.5,36,{align:'center'});doc.setTextColor(0);
+ const W=[62,70,74,117,26,26,72,38,92,214].map(v=>v*277/791),X=[10];W.forEach((w,i)=>X.push(X[i]+w));
+ const y0=38,hh=9,rh=4.9;
+ doc.setLineWidth(0.2);doc.setFontSize(7.5);
+ ['Week','Day of Week','Date','Route No.\nSchool Name','AM','PM','Rate per Run\n(£)','No. Of\nRuns','Total Claimed\n(£)','Additional Comments'].forEach((t,i)=>{
+  doc.rect(X[i],y0,W[i],hh);doc.text(t.split('\n'),X[i]+W[i]/2,y0+3.3,{align:'center'});
+ });
+ const tick=(cx,cy)=>{doc.setLineWidth(0.3);doc.line(cx-1.2,cy-0.3,cx-0.5,cy+1);doc.line(cx-0.5,cy+1,cx+1,cy-1.6);doc.setLineWidth(0.2)};
+ st.out.forEach((wk,w)=>{
+  const wy=y0+hh+w*5*rh;
+  doc.rect(X[0],wy,W[0],5*rh);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text(String(w+1),X[0]+1.5,wy+5);
+  wk.forEach((x,i)=>{
+   const y=wy+i*rh,ty=y+3.4,v=x?(days[x.getDate()]||{}):{},n=(v.am?1:0)+(v.pm?1:0),e=p.exon==='1'&&v.ex;
+   for(let c=1;c<10;c++)doc.rect(X[c],y,W[c],rh);
+   doc.setFont('helvetica','normal');doc.setFontSize(7.5);
+   doc.text(DAYN[i],X[1]+1.5,ty);
+   if(x)doc.text(pad(x.getDate())+'/'+pad(st.mi+1)+'/'+String(st.y).slice(2),X[2]+1.5,ty);
+   if(n){
+    doc.text(p.route,X[3]+1.5,ty);
+    if(v.am)tick(X[4]+W[4]/2,y+rh/2);
+    if(v.pm)tick(X[5]+W[5]/2,y+rh/2);
+    doc.text(money(st.rate),X[6]+1.5,ty);doc.text(String(n),X[7]+1.5,ty);doc.text(money(n*st.rate),X[8]+1.5,ty);
+   }
+   if(e){doc.setFont('helvetica','bold');doc.setFontSize(7);doc.text(p.exname+' - '+money(st.amt),X[9]+1.5,ty)}
+  });
+ });
+ const fy=y0+hh+25*rh;
+ doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text('I confirm that I will be paying my own National Insurance and Tax.',12,fy+8);
+ doc.setFont('helvetica','normal');doc.text('TOTAL CLAIMED: '+money(st.tot),12,fy+16);
+ doc.text('SIGNATURE: '+p.sig,12,fy+24);doc.text('DATE: '+st.sigd,110,fy+24);
+ const fname=p.file+MON[st.mi]+' Timesheet.pdf';
+ doc.save(fname);
+ $('msg').textContent='Saved "'+fname+'". Check your Downloads folder.';
+}
+
+$('who').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;who=b.dataset.p;save('ts-who',who);fillProfile();drawDays()});
+$('month').addEventListener('change',drawDays);
+$('sigdate').addEventListener('change',update);
+FIELDS.forEach(f=>$(f).addEventListener('input',()=>{readProfile();f==='exon'||f==='exname'||f==='examt'?drawDays():update()}));
+$('days').addEventListener('change',e=>{const t=e.target;if(!t.dataset.k)return;const k=t.dataset.k;days[k]={...(days[k]||{}),[t.dataset.t]:t.checked};save(dkey(),days);update()});
+$('all').addEventListener('click',()=>setAll(v=>({...v,am:true,pm:true})));
+$('mt').addEventListener('click',()=>setAll((v,x)=>({...v,ex:x.getDay()===1||x.getDay()===4})));
+$('none').addEventListener('click',()=>setAll(()=>({})));
+$('pdf').addEventListener('click',makePdf);
+$('print').addEventListener('click',()=>{try{window.print()}catch(e){}});
+fillProfile();drawDays();
+}
+</script>
+</body>
+</html>
